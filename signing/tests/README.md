@@ -9,7 +9,7 @@ This requires some signed artifacts to be checked in, where these artifacts may 
 As such, these artifacts may need to be updated across devbundle release bumps to keep these tests passing.
 
 To generate these artifacts, you can follow the below steps.
-These steps still worked as of commit [`f55b9a296da51ec62a0d7d883ec36340e54d8ddf`](https://github.com/lowRISC/opentitan/commit/f55b9a296da51ec62a0d7d883ec36340e54d8ddf) on `OpenTitan/earlgrey_1.0.0`.
+These steps still worked as of commit [`83bf61a10a29d618b0c9d307f2378a1bf8dea7a3`](https://github.com/lowRISC/opentitan/commit/83bf61a10a29d618b0c9d307f2378a1bf8dea7a3) on `OpenTitan/earlgrey_1.0.0`.
 
 1. Checkout the OpenTitan commit from which the devbundle release was made.
 
