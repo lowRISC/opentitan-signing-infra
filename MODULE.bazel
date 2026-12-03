@@ -49,8 +49,8 @@ bazel_dep(
 )
 archive_override(
     module_name = "opentitan_devbundle",
-    integrity = "sha256-eJtAeJs9ycdgh6AMifH8cazSKTnFGuOUKeI3m3xBxwI=",
-    url = "https://github.com/lowRISC/opentitan/releases/download/devbundle-2026-10-21-1/devbundle.tar.xz",
+    integrity = "sha256-xR+2KoOyFS3B2M7xmSz4+WpCLbe4QPlIHTT/jiZclb4=",
+    url = "https://github.com/lowRISC/opentitan/releases/download/devbundle-2026-11-25-1/devbundle.tar.xz",
 )
 
 # Test dependencies
