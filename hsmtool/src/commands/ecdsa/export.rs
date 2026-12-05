@@ -8,9 +8,9 @@ use cryptoki::session::Session;
 use p256::ecdsa::{SigningKey, VerifyingKey};
 use serde::{Deserialize, Serialize};
 use std::any::Any;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
-use crate::commands::{BasicResult, Dispatch};
+use crate::commands::{update_path_if_relative, BasicResult, Dispatch};
 use crate::error::HsmError;
 use crate::module::Module;
 use crate::util::attribute::{AttrData, AttributeMap, AttributeType, KeyType, ObjectClass};
@@ -66,6 +66,7 @@ impl Export {
         std::fs::write(&self.filename, &wrapped)?;
         Ok(())
     }
+
 }
 
 #[typetag::serde(name = "ecdsa-export")]
@@ -92,5 +93,9 @@ impl Dispatch for Export {
             self.export(session, object)?;
         }
         Ok(Box::<BasicResult>::default())
+    }
+
+    fn update_paths(&mut self, json_path: &Path) {
+        update_path_if_relative(&mut self.filename, json_path);
     }
 }
