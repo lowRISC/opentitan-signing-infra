@@ -8,9 +8,9 @@ use cryptoki::session::Session;
 use serde::{Deserialize, Serialize};
 use std::any::Any;
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
-use crate::commands::{BasicResult, Dispatch};
+use crate::commands::{update_path_if_relative, BasicResult, Dispatch};
 use crate::error::HsmError;
 use crate::module::Module;
 use crate::util::attribute::{AttributeMap, KeyType, ObjectClass};
@@ -92,4 +92,9 @@ impl Dispatch for Export {
         }
         Ok(Box::<BasicResult>::default())
     }
+
+    fn update_paths(&mut self, json_path: &Path) {
+        update_path_if_relative(&mut self.filename, json_path);
+    }
+
 }

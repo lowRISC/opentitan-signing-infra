@@ -7,9 +7,9 @@ use cryptoki::session::Session;
 use serde::{Deserialize, Serialize};
 use sphincsplus::SpxSignatureMode;
 use std::any::Any;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
-use crate::commands::{BasicResult, Dispatch};
+use crate::commands::{update_path_if_relative, BasicResult, Dispatch};
 use crate::error::HsmError;
 use crate::module::Module;
 use crate::util::signing::SignData;
@@ -59,5 +59,10 @@ impl Dispatch for Verify {
             },
             ..Default::default()
         }))
+    }
+
+    fn update_paths(&mut self, json_path: &Path) {
+        update_path_if_relative(&mut self.input, json_path);
+        update_path_if_relative(&mut self.signature, json_path);
     }
 }

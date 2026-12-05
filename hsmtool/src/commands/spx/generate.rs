@@ -6,9 +6,9 @@ use anyhow::Result;
 use cryptoki::session::Session;
 use serde::{Deserialize, Serialize};
 use std::any::Any;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
-use crate::commands::{BasicResult, Dispatch};
+use crate::commands::{update_path_if_relative, BasicResult, Dispatch};
 use crate::error::HsmError;
 use crate::module::Module;
 use crate::util::attribute::AttrData;
@@ -69,5 +69,11 @@ impl Dispatch for Generate {
             value: None,
             error: None,
         }))
+    }
+
+    fn update_paths(&mut self, json_path: &Path) {
+        if let Some(export) = &mut self.export {
+            update_path_if_relative(export, json_path);
+        }
     }
 }

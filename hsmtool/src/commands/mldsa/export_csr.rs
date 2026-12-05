@@ -11,13 +11,13 @@ use der::{Encode, EncodePem};
 use serde::{Deserialize, Serialize};
 use std::any::Any;
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::str::FromStr;
 use x509_cert::name::Name;
 use x509_cert::request::{CertReq, CertReqInfo};
 use x509_cert::spki::{AlgorithmIdentifierOwned, SubjectPublicKeyInfoOwned};
 
-use crate::commands::{BasicResult, Dispatch};
+use crate::commands::{update_path_if_relative, BasicResult, Dispatch};
 use crate::error::HsmError;
 use crate::module::Module;
 use crate::util::attribute::{AttributeMap, KeyType, MechanismType, ObjectClass};
@@ -141,5 +141,9 @@ impl Dispatch for ExportCsr {
         let session = session.ok_or(HsmError::SessionRequired)?;
         self.run_command(session)?;
         Ok(Box::<BasicResult>::default())
+    }
+
+    fn update_paths(&mut self, json_path: &Path) {
+        update_path_if_relative(&mut self.output, json_path);
     }
 }

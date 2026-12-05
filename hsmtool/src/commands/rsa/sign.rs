@@ -8,9 +8,9 @@ use cryptoki::session::Session;
 use serde::{Deserialize, Serialize};
 use std::any::Any;
 use std::ops::Range;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
-use crate::commands::{Dispatch, SignResult};
+use crate::commands::{update_path_if_relative, Dispatch, SignResult};
 use crate::error::HsmError;
 use crate::module::Module;
 use crate::util::attribute::KeyType;
@@ -73,5 +73,13 @@ impl Dispatch for Sign {
             digest: data,
             signature: result,
         }))
+    }
+
+    fn update_paths(&mut self, json_path: &Path) {
+        update_path_if_relative(&mut self.input, json_path);
+
+        if let Some(output) = &mut self.output {
+            update_path_if_relative(output, json_path);
+        }
     }
 }
