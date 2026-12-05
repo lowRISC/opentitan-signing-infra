@@ -8,11 +8,10 @@ use core::convert::Into;
 use cryptoki::session::Session;
 use serde::{Deserialize, Serialize};
 use std::any::Any;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::str::FromStr;
 
-use crate::commands::BasicResult;
-use crate::commands::Dispatch;
+use crate::commands::{BasicResult, Dispatch, update_path_if_relative};
 use crate::error::HsmError;
 use crate::module::Module;
 use crate::util::attribute::{AttrData, AttributeMap, AttributeType};
@@ -137,5 +136,9 @@ impl Dispatch for Import {
             value: None,
             error: None,
         }))
+    }
+
+    fn update_paths(&mut self, json_path: &Path) {
+        update_path_if_relative(&mut self.filename, json_path);
     }
 }
