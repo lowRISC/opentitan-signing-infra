@@ -11,7 +11,7 @@ use serde::{Deserialize, Serialize};
 use std::any::Any;
 use std::path::{Path, PathBuf};
 
-use crate::commands::{update_path_if_relative, BasicResult, Dispatch};
+use crate::commands::{BasicResult, Dispatch, update_path_if_relative};
 use crate::error::HsmError;
 use crate::module::Module;
 use crate::util::attribute::{AttributeMap, KeyType, ObjectClass};

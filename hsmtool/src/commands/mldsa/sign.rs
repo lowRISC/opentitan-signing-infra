@@ -11,7 +11,7 @@ use std::fs;
 use std::ops::Range;
 use std::path::{Path, PathBuf};
 
-use crate::commands::{update_path_if_relative, Dispatch, SignResult};
+use crate::commands::{Dispatch, SignResult, update_path_if_relative};
 use crate::error::HsmError;
 use crate::module::Module;
 use crate::util::attribute::KeyType;

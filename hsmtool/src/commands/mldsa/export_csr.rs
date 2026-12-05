@@ -17,7 +17,7 @@ use x509_cert::name::Name;
 use x509_cert::request::{CertReq, CertReqInfo};
 use x509_cert::spki::{AlgorithmIdentifierOwned, SubjectPublicKeyInfoOwned};
 
-use crate::commands::{update_path_if_relative, BasicResult, Dispatch};
+use crate::commands::{BasicResult, Dispatch, update_path_if_relative};
 use crate::error::HsmError;
 use crate::module::Module;
 use crate::util::attribute::{AttributeMap, KeyType, MechanismType, ObjectClass};

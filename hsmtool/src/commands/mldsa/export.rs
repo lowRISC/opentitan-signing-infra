@@ -10,7 +10,7 @@ use std::any::Any;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use crate::commands::{update_path_if_relative, BasicResult, Dispatch};
+use crate::commands::{BasicResult, Dispatch, update_path_if_relative};
 use crate::error::HsmError;
 use crate::module::Module;
 use crate::util::attribute::{AttributeMap, KeyType, ObjectClass};
@@ -96,5 +96,4 @@ impl Dispatch for Export {
     fn update_paths(&mut self, json_path: &Path) {
         update_path_if_relative(&mut self.filename, json_path);
     }
-
 }

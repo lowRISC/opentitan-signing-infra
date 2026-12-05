@@ -10,7 +10,7 @@ use std::any::Any;
 use std::path::{Path, PathBuf};
 use thiserror::Error;
 
-use crate::commands::{update_path_if_relative, BasicResult, Dispatch};
+use crate::commands::{BasicResult, Dispatch, update_path_if_relative};
 use crate::module::Module;
 
 #[derive(clap::Args, Debug, Serialize, Deserialize)]
@@ -41,9 +41,7 @@ impl Dispatch for Exec {
     ) -> Result<Box<dyn erased_serde::Serialize>> {
         let commands = std::fs::read_to_string(&self.file)?;
         let commands = serde_annotate::from_str::<Vec<Box<dyn Dispatch>>>(&commands)?;
-        let json_file_path = self.file
-            .parent()
-            .unwrap_or_else(|| Path::new("."));
+        let json_file_path = self.file.parent().unwrap_or_else(|| Path::new("."));
 
         // Execute all of the commands, stopping if an error is encountered.
         let mut status = Vec::<ExecResult>::new();
