@@ -265,10 +265,6 @@ impl AttributeMap {
     pub fn all() -> &'static [cryptoki::object::AttributeType] {
         static VALID_TYPES: LazyLock<Vec<cryptoki::object::AttributeType>> = LazyLock::new(|| {
             AttributeType::iter()
-                // TODO: Skip KeyGenMechanism because querying it for MLDSA keys
-                // triggers a mechanism validation error in the cryptoki library.
-                // Remove this once cryptoki supports the MLDSA keygenmechanism.
-                .filter(|&a| a != AttributeType::KeyGenMechanism)
                 .map(|a| Ok(a.try_into()?))
                 .filter(|a| a.is_ok())
                 .collect::<Result<Vec<_>>>()
