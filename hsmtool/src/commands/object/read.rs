@@ -6,9 +6,9 @@ use anyhow::Result;
 use cryptoki::session::Session;
 use serde::{Deserialize, Serialize};
 use std::any::Any;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
-use crate::commands::{BasicResult, Dispatch};
+use crate::commands::{BasicResult, Dispatch, update_path_if_relative};
 use crate::error::HsmError;
 use crate::module::Module;
 use crate::util::attribute::{AttributeError, AttributeMap, AttributeType};
@@ -54,5 +54,9 @@ impl Dispatch for Read {
             std::fs::write(&self.output, value)?;
         }
         Ok(result)
+    }
+
+    fn update_paths(&mut self, json_path: &Path) {
+        update_path_if_relative(&mut self.output, json_path);
     }
 }

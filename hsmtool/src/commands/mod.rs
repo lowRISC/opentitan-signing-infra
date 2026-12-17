@@ -8,6 +8,7 @@ use serde::{Deserialize, Serialize};
 use serde_annotate::{Annotate, ColorProfile};
 use std::any::Any;
 use std::io::IsTerminal;
+use std::path::{Path, PathBuf};
 
 use crate::module::Module;
 use crate::util::attribute::AttrData;
@@ -23,6 +24,15 @@ mod slh_dsa;
 mod spx;
 mod token;
 
+// Helper function to update a given path with a base path from
+// a JSON file in the case that the path in the file is relative.
+pub(crate) fn update_path_if_relative(path: &mut PathBuf, json_path: &Path) {
+    if path.is_relative() && path.to_str() != Some("-") {
+        *path = json_path.join(&*path);
+        log::debug!("Updated JSON path to \"{}\"", path.display());
+    }
+}
+
 #[typetag::serde(tag = "command")]
 pub trait Dispatch {
     fn run(
@@ -37,6 +47,11 @@ pub trait Dispatch {
         Self: Sized,
     {
         self
+    }
+
+    // Support update of paths in JSON files from an exec command.
+    fn update_paths(&mut self, _json_path: &Path) {
+        log::debug!("No filename based arguments supported");
     }
 }
 

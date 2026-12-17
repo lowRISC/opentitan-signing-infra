@@ -6,9 +6,9 @@ use anyhow::{Result, anyhow};
 use cryptoki::session::Session;
 use serde::{Deserialize, Serialize};
 use std::any::Any;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
-use crate::commands::{BasicResult, Dispatch};
+use crate::commands::{BasicResult, Dispatch, update_path_if_relative};
 use crate::error::HsmError;
 use crate::module::Module;
 use crate::util::helper;
@@ -59,5 +59,11 @@ impl Dispatch for Export {
             std::fs::write(output, key.as_slice())?;
         }
         Ok(Box::<BasicResult>::default())
+    }
+
+    fn update_paths(&mut self, json_path: &Path) {
+        if let Some(output) = &mut self.output {
+            update_path_if_relative(output, json_path);
+        }
     }
 }
