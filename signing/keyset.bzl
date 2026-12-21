@@ -70,7 +70,7 @@ keyset = rule(
             doc = "The hsmtool profile entry (in $XDG_CONFIG_HOME/hsmtool/profiles.json) associated with these keys or the value `local` for on-disk private keys.",
         ),
         "keytype": attr.string(
-            values = ["", "ecdsa", "rsa", "spx", "slh-dsa"],
+            values = ["", "ecdsa", "rsa", "spx", "slh-dsa", "mldsa"],
             doc = "The default `keytype` for keys in this keyset if not directly specified.",
         ),
         "tool": attr.label(

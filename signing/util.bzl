@@ -99,27 +99,62 @@ def signing_tool_info(ctx, key, opentitantool):
         return toolinfo, local_sign, None
     fail("Expected a KeySetInfo or DefaultInfo provider")
 
-def key_ext(ecdsa, rsa, spx):
+def key_ext(ecdsa, rsa, spx, mldsa = None):
     """Returns the key extension for a given key.
 
     Args:
         ecdsa: struct; The ECDSA key.
         rsa: struct; The RSA key.
         spx: struct; The SPHINCS+ / SLH-DSA key.
+        mldsa: struct; Optional ML-DSA key.
     Returns:
         str: The key extension.
     """
+    parts = []
     if ecdsa:
-        name = ecdsa.name
+        parts.append(ecdsa.name)
     elif rsa:
-        name = rsa.name
+        parts.append(rsa.name)
+    elif mldsa:
+        parts.append(mldsa.name)
     else:
-        fail("Expected an ECDSA or RSA key")
+        fail("Expected an ECDSA, RSA, or ML-DSA key")
 
     if spx:
-        return ".{}.{}".format(name, spx.name)
-    else:
-        return ".{}".format(name)
+        parts.append(spx.name)
+    if mldsa and (ecdsa or rsa):
+        parts.append(mldsa.name)
+    return "." + ".".join(parts)
+
+def local_mldsa_sign(ctx, tool, mldsa_msg, mldsa_key):
+    """Sign a message with a local on-disk ML-DSA-87 private key (empty context).
+
+    Args:
+        ctx: The rule context.
+        tool: SigningToolInfo; A provider referring to the opentitantool binary.
+        mldsa_msg: file; The signed image region message to be signed.
+        mldsa_key: struct; The ML-DSA private key.
+    Returns:
+        file: The ML-DSA signature file.
+    """
+    private_key = mldsa_key.file
+    mldsa_sig = ctx.actions.declare_file(paths.replace_extension(mldsa_msg.basename, ".mldsa_sig"))
+    ctx.actions.run(
+        outputs = [mldsa_sig],
+        inputs = [mldsa_msg, private_key],
+        arguments = [
+            "--rcfile=",
+            "--quiet",
+            "mldsa",
+            "sign",
+            "--output={}".format(mldsa_sig.path),
+            mldsa_msg.path,
+            private_key.path,
+        ],
+        executable = tool.tool,
+        mnemonic = "LocalMldsaSign",
+    )
+    return mldsa_sig
 
 def local_spx_sign(ctx, tool, spx_msg, spx_key):
     """Sign a digest with a local on-disk SPHINCS+ / SLH-DSA private key.
@@ -141,6 +176,8 @@ def local_spx_sign(ctx, tool, spx_msg, spx_key):
     spx_sig = ctx.actions.declare_file(paths.replace_extension(spx_msg.basename, ext))
     domain = spx_key.config.get("domain", "Pure")
     rev = spx_key.config.get("byte-reversal-bug", "false")
+    if domain.lower() == "prehashedsha384" and rev == "true":
+        fail("byte-reversal-bug is not supported for PreHashedSha384")
 
     # `opentitantool spx sign` handles both SPHINCS+ and SLH-DSA keys.
     # It currently always dispatches to the `sphincsplus` reference implementation
@@ -300,6 +337,8 @@ def hsmtool_sign(ctx, tool, digest, ecdsa_key, rsa_key, spxmsg = None, spx_key =
                 "--format={}".format(fmt),
                 "--domain={}".format(domain),
             ]
+        elif domain.lower() == "prehashedsha384":
+            fail("hsmtool does not yet support PreHashedSha384 signing; use local signing until hsmtool adds SHA-384 prehash support")
         else:
             args = [
                 "--format=plain-text",
