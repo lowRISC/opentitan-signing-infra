@@ -71,7 +71,7 @@ This rule has the following attributes:
         "app_dev_spx.pem": "app_dev_0:domain=PreHashedSha256",
     },
 ```
-* `keytype`: the default key type for keys in this keyset (`ecdsa`, `rsa`, `spx` or `slh-dsa`).
+* `keytype`: the default key type for keys in this keyset (`ecdsa`, `rsa`, `spx`, `slh-dsa` or `mldsa`).
   Individual keys can override this value and set their own key type with the `keytype=...` parameter.
   This is an optional parameter that allows distinguishing keys and removing repetition of key types.
 * `profile`: a string indicating the profile to use.
@@ -104,9 +104,9 @@ keyset(
 The signing operation is **framed** as follows:
 
 1. Before signing we must first generate *pre-signing artifacts*.
-   We apply the manifest and the public components of the keys to create a "pre-signing binary" (the input with the manifest changes applied), the digest, and the SPHINCS+ / SLH-DSA message files.
+   We apply the manifest and the public components of the keys to create a "pre-signing binary" (the input with the manifest changes applied), the digest, and the SPHINCS+ / SLH-DSA / ML-DSA message files.
 2. We then create signatures for the binary using the specified signing tool with the aforementioned artifacts.
-3. We finally attach any signatures (any ECDSA, RSA, SPHINCS+ or SLH-DSA signatures returned by the signing tool) to the unsigned binary to produce the signed artifact.
+3. We finally attach any signatures (any ECDSA, RSA, SPHINCS+, SLH-DSA or ML-DSA signatures returned by the signing tool) to the unsigned binary to produce the signed artifact.
 
 The implementation of the framing operations can be found in [`framing.bzl`](./framing.bzl), whereas the implementation of the signing operation and rule can be found in [`signing.bzl`](./signing.bzl).
 
@@ -118,19 +118,22 @@ As an input, it takes:
   * `ecdsa_key`: The ECDSA signing key (string dict).
   * `rsa_key`: The RSA signing key (string dict).
   * `spx_key`: The SPHINCS+ / SLH-DSA signing key (string dict).
+  * `mldsa_key`: The ML-DSA-87 signing key (string dict).
   * `bin`: The input binary to sign.
   * `manifest`: The manifest header.
 
 This in turn then returns a string-keyed dictionary of artifacts, with the following fields:
 * `pre`: The pre-signing binary (i.e. the input binary with the manifest changes applied).
 * `digest`: The SHA256 hash over the pre-signing binary.
-* `spxmsg`: The SPHINCS+ / SLH-DSA message to be signed.
+* `spxmsg`: The SPHINCS+ / SLH-DSA message or digest to be signed.
+* `mldsamsg`: The ML-DSA-87 message to be signed.
 * `ecdsa_sig`: The ECDSA signature of the digest.
 * `rsa_sig`: The RSA signature of the digest.
-* `spx_sig`: The SPHINCS+ / SLH-DSA signature over the message.
+* `spx_sig`: The SPHINCS+ / SLH-DSA signature over the message or digest.
+* `mldsa_sig`: The ML-DSA-87 signature over the message.
 * `signed`: The final signed binary.
 
-For use as a standalone rule, the `sign_bin()` rule simply takes the `bin`, `manifest`, `ecdsa_key`, `rsa_key` and/or `spx_key` and will produce a signed binary by taking OpenTitanTool from the toolchain.
+For use as a standalone rule, the `sign_bin()` rule simply takes the `bin`, `manifest`, `ecdsa_key`, `rsa_key`, `spx_key` and/or `mldsa_key` and will produce a signed binary by taking OpenTitanTool from the toolchain.
 
 ## Offline Signing
 
@@ -145,18 +148,20 @@ This rule has the following attributes:
 * `ecdsa_key`: The ECDSA signing key (string dict).
 * `rsa_key`: The RSA signing key (string dict).
 * `spx_key`: The SPHINCS+ / SLH-DSA signing key (string dict).
+* `mldsa_key`: The ML-DSA-87 signing key (string dict).
 
 After you have performed the offline signature generation, the `offline_signature_attach()` rule then allows you to attach these signatures and generate a signed binary.
 This rule has the following attributes:
 * `srcs`: The artifacts to sign.
 * `ecdsa_signatures`: A list of labels of ECDSA-signed digest files.
 * `rsa_signatures`: A list of labels of RSA-signed digest files.
-* `spx_signatures`: A list of labels of SPHINCS+ / SLH-DSA-signed message files.
+* `spx_signatures`: A list of labels of SPHINCS+ / SLH-DSA-signed message or digest files.
+* `mldsa_signatures`: A list of labels of ML-DSA-87-signed message files.
 * `strict`: If this is set to `True` (default), the target will fail if **any** binary or signature is missing.
   If `False`, then missing signatures only cause a warning, and that binary is skipped for signature attaching.
 
-To test these offline signing rules in a complete workflow, the `offline_fake_ecdsa_sign()`,  `offline_fake_rsa_sign()` and `offline_fake_spx_sign()` rules are available.
-Each rule takes the list of digest files to sign (`srcs`) and their respective private `rsa_key` / `ecdsa_key` / `spx_key` to sign the image.
+To test these offline signing rules in a complete workflow, the `offline_fake_ecdsa_sign()`, `offline_fake_rsa_sign()`, `offline_fake_spx_sign()`, and `offline_fake_mldsa_sign()` rules are available.
+Each rule takes the list of digest or message files to sign (`srcs`) and their respective private `rsa_key` / `ecdsa_key` / `spx_key` / `mldsa_key` to sign the image.
 This can then be combined with the other offline signing rules to emulate the full offline signing flow without requiring any manual steps.
 
 ## Testing
@@ -166,7 +171,8 @@ This rule has the following attributes:
 * `srcs`: A list of labels for signed binary sources to use for testing.
 * `ecdsa_key`: The ECDSA public key to validate the image.
 * `spx_key`: The SPHINCS+ / SLH-DSA public key to validate the image.
-* `spx_domain`: Either `""`, `"Pure"`, or `"PrehashedSha256"`.
+* `mldsa_key`: The ML-DSA-87 public key to validate the image.
+* `spx_domain`: Either `""`, `"Pure"`, `"PrehashedSha256"` / `"PreHashedSha256"`, or `"PrehashedSha384"` / `"PreHashedSha384"`.
   This is the SPHINCS+ / SLH-DSA signature mode to use for verification.
   If empty, the domain of the `spx_key` is used, so this should only be used when testing with a different mode from the key's domain.
 * `negative_test`: A boolean indicating whether this is a "negative" test case, i.e. we expect signature verification to fail.

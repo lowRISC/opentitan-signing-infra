@@ -12,12 +12,12 @@ binary.
 load("@bazel_skylib//lib:paths.bzl", "paths")
 load("//signing:util.bzl", "key_ext")
 
-def presigning_artifacts(ctx, opentitantool, src, manifest_attr, ecdsa_key, rsa_key, spx_key, basename = None, keyname_in_filenames = False):
+def presigning_artifacts(ctx, opentitantool, src, manifest_attr, ecdsa_key, rsa_key, spx_key, basename = None, keyname_in_filenames = False, mldsa_key = None):
     """Create the pre-signing artifacts for a given input binary.
 
     Applies the manifest and public components of the keys.  Creates the
     digests/messages required for signing, and a JSON "script" containing
-    signing directives for automated signign flows.
+    signing directives for automated signing flows.
 
     Args:
         ctx: The rule context.
@@ -31,14 +31,15 @@ def presigning_artifacts(ctx, opentitantool, src, manifest_attr, ecdsa_key, rsa_
         keyname_in_filenames: bool; Whether or not to use the key names to construct filenames.
                               Used in test-signing flows to maintain compatibility with existing
                               naming conventions for DV tests.
+        mldsa_key: struct; Optional ML-DSA public key.
     Returns:
-        struct: A struct containing the pre-signing binary, the digest & SPHINCS+ / SLH-DSA
+        struct: A struct containing the pre-signing binary, the digest & SPHINCS+ / SLH-DSA / ML-DSA
                 message files, and the JSON signing directive script.
     """
     if ecdsa_key and rsa_key:
         fail("Only one of ECDSA or RSA key should be provided")
 
-    kext = key_ext(ecdsa_key, rsa_key, spx_key)
+    kext = key_ext(ecdsa_key, rsa_key, spx_key, mldsa_key)
     if not basename:
         basename = src.basename
     if keyname_in_filenames:
@@ -87,12 +88,20 @@ def presigning_artifacts(ctx, opentitantool, src, manifest_attr, ecdsa_key, rsa_
             "--domain={}".format(spx_domain),
         ])
         inputs.append(selected_spx_key)
+
+    mldsa_args = []
+    if mldsa_key:
+        selected_mldsa_key = getattr(mldsa_key, "file", None)
+        mldsa_args.append("--mldsa-key={}".format(selected_mldsa_key.path))
+        inputs.append(selected_mldsa_key)
+
     args = [
         "--rcfile=",
         "--quiet",
         "image",
         "manifest",
         "update",
+        "--private-keys-sign=false",
     ]
     if manifest_file:
         args.append("--manifest={}".format(manifest_file.path))
@@ -104,7 +113,7 @@ def presigning_artifacts(ctx, opentitantool, src, manifest_attr, ecdsa_key, rsa_
     ctx.actions.run(
         outputs = [pre],
         inputs = inputs,
-        arguments = args + ecdsa_or_rsa_args + spx_args,
+        arguments = args + ecdsa_or_rsa_args + spx_args + mldsa_args,
         executable = opentitantool,
         mnemonic = "PreSigningArtifacts",
     )
@@ -168,6 +177,35 @@ def presigning_artifacts(ctx, opentitantool, src, manifest_attr, ecdsa_key, rsa_
                 output = "{}.{}_sig".format(basename, keytype),
                 input = "{}.digest".format(basename),
             ))
+        elif spx_domain.lower() == "prehashedsha384":
+            rev = spx_key.config.get("byte-reversal-bug", "false")
+            if rev == "true":
+                fail("byte-reversal-bug is not supported for PreHashedSha384")
+            spxmsg = ctx.actions.declare_file("{}.sha384-digest".format(basename))
+            ctx.actions.run(
+                outputs = [spxmsg],
+                inputs = [pre],
+                arguments = [
+                    "--rcfile=",
+                    "--quiet",
+                    "image",
+                    "digest",
+                    "--sha384",
+                    "--bin={}".format(spxmsg.path),
+                    pre.path,
+                ],
+                executable = opentitantool,
+                mnemonic = "PreSigningSha384Digest",
+            )
+            signing_directives.append(struct(
+                command = "{}-sign".format(command),
+                id = None,
+                label = spx_key.name,
+                format = "Sha384Hash",
+                domain = spx_domain,
+                output = "{}.{}_sig".format(basename, keytype),
+                input = "{}.sha384-digest".format(basename),
+            ))
         else:
             # `opentitantool image spx-message` handles both SPHINCS+ and SLH-DSA keys --
             # the SPX message to be signed is the same. We only change the file name.
@@ -197,9 +235,37 @@ def presigning_artifacts(ctx, opentitantool, src, manifest_attr, ecdsa_key, rsa_
                 input = "{}.{}-message".format(basename, keytype),
             ))
 
-    return struct(pre = pre, digest = digest, spxmsg = spxmsg, script = signing_directives)
+    # Compute message to be signed with ML-DSA-87 (pure mode, empty context).
+    mldsamsg = None
+    if mldsa_key:
+        mldsamsg = ctx.actions.declare_file("{}.mldsa-message".format(basename))
+        ctx.actions.run(
+            outputs = [mldsamsg],
+            inputs = [pre],
+            arguments = [
+                "--rcfile=",
+                "--quiet",
+                "image",
+                "message",
+                "--output={}".format(mldsamsg.path),
+                pre.path,
+            ],
+            executable = opentitantool,
+            mnemonic = "PreSigningMldsaMessage",
+        )
+        signing_directives.append(struct(
+            command = "mldsa-sign",
+            id = None,
+            label = mldsa_key.name,
+            format = "PlainText",
+            domain = "Pure",
+            output = "{}.mldsa_sig".format(basename),
+            input = "{}.mldsa-message".format(basename),
+        ))
 
-def post_signing_attach(ctx, opentitantool, pre, ecdsa_sig, rsa_sig, spx_sig):
+    return struct(pre = pre, digest = digest, spxmsg = spxmsg, mldsamsg = mldsamsg, script = signing_directives)
+
+def post_signing_attach(ctx, opentitantool, pre, ecdsa_sig, rsa_sig, spx_sig, mldsa_sig = None):
     """Attach signatures to an unsigned binary.
 
     Args:
@@ -209,6 +275,7 @@ def post_signing_attach(ctx, opentitantool, pre, ecdsa_sig, rsa_sig, spx_sig):
         ecdsa_sig: file; The ECDSA-signed digest of the binary.
         rsa_sig: file; The RSA-signed digest of the binary.
         spx_sig: file; The SPHINCS+ / SLH-DSA-signed message of the binary.
+        mldsa_sig: file; Optional ML-DSA-signed message of the binary.
     Returns:
         file: The signed binary.
     """
@@ -240,6 +307,10 @@ def post_signing_attach(ctx, opentitantool, pre, ecdsa_sig, rsa_sig, spx_sig):
     if spx_sig:
         inputs.append(spx_sig)
         args.append("--spx-signature={}".format(spx_sig.path))
+
+    if mldsa_sig:
+        inputs.append(mldsa_sig)
+        args.append("--mldsa-signature={}".format(mldsa_sig.path))
 
     ctx.actions.run(
         outputs = [signed],
